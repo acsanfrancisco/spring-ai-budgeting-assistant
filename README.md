@@ -212,7 +212,10 @@ JWT_KEY=<valor aleatório com pelo menos 32 caracteres>
 JWT_EXPIRATION=86400000
 AI_ENCRYPTION_PASSWORD=<valor aleatório>
 AI_ENCRYPTION_SALT=<valor hexadecimal aleatório>
+CORS_ALLOWED_ORIGINS=http://localhost:5173
 ```
+
+`CORS_ALLOWED_ORIGINS` lista, separadas por vírgula, as origens de front-end que podem chamar a API pelo navegador. O padrão é `http://localhost:5173`. Postman, curl e o Swagger não dependem dela.
 
 ```bash
 docker compose up --build -d
@@ -542,7 +545,6 @@ No canal de voz, o fluxo é o mesmo, com um passo a mais antes do chat: o hash d
 - **O token JWT vale 24 horas e não pode ser renovado nem revogado.** Não há refresh token nem logout: um token vazado continua válido até expirar, mesmo depois de uma troca de senha.
 - **A conta permite trocar a senha, mas não recuperar uma senha esquecida, alterar nome ou e-mail, nem excluir a conta.** A recuperação exige envio de e-mail e ficou para uma eventual publicação em produção.
 - **Não há limite de requisições (rate limiting) nem bloqueio de tentativas de login.** No assistente, isso é atenuado pelo modelo de uso: cada pessoa usa a própria chave de API, então quem dispara chamadas em excesso consome a própria cota, e não a da aplicação.
-- **Não há configuração de CORS.** Um front-end hospedado em outro domínio precisaria dela para chamar a API pelo navegador.
 
 **Finanças**
 

@@ -59,7 +59,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {AuthController.class, UserController.class, BudgetLimitController.class}, properties = {
         "JWT_KEY=security-config-test-key-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFG",
-        "JWT_EXPIRATION=300000"
+        "JWT_EXPIRATION=300000",
+        "CORS_ALLOWED_ORIGINS=http://localhost:5173,https://front.example.com"
 })
 @Import({SecurityConfig.class, JWTAuthenticationFilter.class, TokenProvider.class,
         CustomUserDetailsService.class, UserLoginUseCase.class, SecurityConfigTest.MockConfiguration.class})
@@ -157,6 +158,62 @@ public class SecurityConfigTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.email").value(user.getEmail()));
 
         Mockito.verifyNoInteractions(userRepository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://localhost:5173", "https://front.example.com"})
+    @DisplayName("Should answer CORS preflight from an allowed origin without authentication")
+    void shouldAnswerPreflightFromAllowedOrigin(String origin) throws Exception {
+        mockMvc.perform(options(STATUS_URL)
+                        .header("Origin", origin)
+                        .header("Access-Control-Request-Method", "PATCH")
+                        .header("Access-Control-Request-Headers", "Authorization, Content-Type, Idempotency-Key"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", origin))
+                .andExpect(header().string("Access-Control-Allow-Methods", "GET,POST,PATCH,DELETE,OPTIONS"))
+                .andExpect(header().string("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key"))
+                .andExpect(header().string("Access-Control-Max-Age", "3600"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+
+        Mockito.verifyNoInteractions(statusUseCase);
+    }
+
+    @Test
+    @DisplayName("Should reject CORS preflight from an origin outside the allowed list")
+    void shouldRejectPreflightFromUnknownOrigin() throws Exception {
+        mockMvc.perform(options(STATUS_URL)
+                        .header("Origin", "https://evil.example.com")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    @DisplayName("Should reject CORS preflight asking for a header outside the allowed list")
+    void shouldRejectPreflightWithUnknownHeader() throws Exception {
+        mockMvc.perform(options(STATUS_URL)
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "X-Unknown"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("Should add CORS headers to an authenticated request from an allowed origin")
+    void shouldAddCorsHeadersToAuthenticatedRequest() throws Exception {
+        Mockito.when(statusUseCase.execute(YearMonth.of(2026, 11), user.getId(), Category.GROCERIES))
+                .thenReturn(new MonthlyBudgetLimitStatusOutput(null, Category.GROCERIES, BudgetStatus.NOT_CONFIGURED, null,
+                        java.math.BigDecimal.ZERO, null, null));
+        String token = Jwts.builder().claim("username", user.getEmail())
+                .expiration(new Date(System.currentTimeMillis() + 300_000))
+                .signWith(Keys.hmacShaKeyFor(TEST_KEY.getBytes(StandardCharsets.UTF_8))).compact();
+
+        mockMvc.perform(get(STATUS_URL)
+                        .header("Origin", "http://localhost:5173")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Expose-Headers", "Retry-After, X-Transaction-Id"));
     }
 
     @ParameterizedTest(name = "{0} {1}")
