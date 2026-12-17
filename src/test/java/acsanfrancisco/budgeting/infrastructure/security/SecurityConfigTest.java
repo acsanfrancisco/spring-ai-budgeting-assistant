@@ -8,6 +8,7 @@ import acsanfrancisco.budgeting.application.usecase.budget.ListMonthlyBudgetLimi
 import acsanfrancisco.budgeting.application.usecase.budget.PersistBudgetLimitUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.UpdateBudgetLimitUseCase;
 import acsanfrancisco.budgeting.application.usecase.user.ChangeUserPasswordUseCase;
+import acsanfrancisco.budgeting.application.usecase.user.GetCurrentUserUseCase;
 import acsanfrancisco.budgeting.application.usecase.user.PersistUserUseCase;
 import acsanfrancisco.budgeting.application.usecase.user.UserLoginUseCase;
 import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.AddAiConfigurationUseCase;
@@ -251,7 +252,7 @@ public class SecurityConfigTest {
         String budgetPath = "/api/v1/budgets/00000000-0000-0000-0000-000000000001";
         return Stream.of(Arguments.of("GET", STATUS_URL), Arguments.of("POST", "/api/v1/budgets"),
                 Arguments.of("PATCH", budgetPath + "?limitAmount=10"), Arguments.of("DELETE", budgetPath),
-                Arguments.of("GET", "/api/v1/users"), Arguments.of("GET", "/api/v1/users/ai-config"),
+                Arguments.of("GET", "/api/v1/users"), Arguments.of("GET", "/api/v1/users/ai-config"), Arguments.of("GET", "/api/v1/users/me"),
                 Arguments.of("GET", LOGIN_URL));
     }
 
@@ -275,6 +276,9 @@ public class SecurityConfigTest {
             return Mockito.mock(AddAiConfigurationUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
         }
 
+        @Bean GetCurrentUserUseCase getCurrentUserUseCase() {
+            return Mockito.mock(GetCurrentUserUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
+        }
         @Bean GetAiConfigurationUseCase getAiConfigurationUseCase() {
             return Mockito.mock(GetAiConfigurationUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
         }

@@ -2,11 +2,13 @@ package acsanfrancisco.budgeting.infrastructure.http.controller;
 
 import acsanfrancisco.budgeting.application.exception.PasswordMismatchException;
 import acsanfrancisco.budgeting.application.exception.ResourceAlreadyExistsException;
+import acsanfrancisco.budgeting.application.exception.ResourceNotFoundException;
 import acsanfrancisco.budgeting.application.input.ChangePasswordInput;
 import acsanfrancisco.budgeting.application.input.CreateUserInput;
 import acsanfrancisco.budgeting.application.output.AiConfigurationOutput;
 import acsanfrancisco.budgeting.application.output.UserOutput;
 import acsanfrancisco.budgeting.application.usecase.user.ChangeUserPasswordUseCase;
+import acsanfrancisco.budgeting.application.usecase.user.GetCurrentUserUseCase;
 import acsanfrancisco.budgeting.application.usecase.user.PersistUserUseCase;
 import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.AddAiConfigurationUseCase;
 import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.GetAiConfigurationUseCase;
@@ -64,12 +66,15 @@ public class UserControllerTest {
     @Autowired
     private GetAiConfigurationUseCase getAiConfigurationUseCase;
 
+    @Autowired
+    private GetCurrentUserUseCase getCurrentUserUseCase;
+
     private UserRequest request;
     private UserOutput output;
 
     @BeforeEach
     void setUp() {
-        Mockito.reset(persistUserUseCase, changeUserPasswordUseCase, getAiConfigurationUseCase);
+        Mockito.reset(persistUserUseCase, changeUserPasswordUseCase, getAiConfigurationUseCase, getCurrentUserUseCase);
         request = new UserRequest("First Test User", "first@example.com", "test-password");
         output = new UserOutput(UUID.randomUUID(), request.fullName(), request.email());
     }
@@ -168,6 +173,7 @@ public class UserControllerTest {
 
     private static final String PASSWORD_URL = "/api/v1/users/password";
     private static final String AI_CONFIG_URL = "/api/v1/users/ai-config";
+    private static final String ME_URL = "/api/v1/users/me";
     private static final ChangePasswordRequest PASSWORD_CHANGE =
             new ChangePasswordRequest("secret123", "new-secret456", "new-secret456");
 
@@ -215,6 +221,45 @@ public class UserControllerTest {
                 .andExpect(MockMvcResultMatchers.status().isBadRequest())
                 .andExpect(MockMvcResultMatchers.jsonPath("$.statusCode").value(400))
                 .andExpect(MockMvcResultMatchers.jsonPath("$.message").value("Current password is incorrect"));
+    }
+
+    @Test
+    @DisplayName("Should return the authenticated principal's user data without the password")
+    void shouldReturnCurrentUser() throws Exception {
+        UserId userId = new UserId();
+        Mockito.when(getCurrentUserUseCase.execute(userId))
+                .thenReturn(new UserOutput(userId.id(), "First Test User", "first@example.com"));
+
+        mockMvc.perform(MockMvcRequestBuilders.get(ME_URL)
+                        .with(SecurityMockMvcRequestPostProcessors.user(principal(userId))))
+                .andExpect(MockMvcResultMatchers.status().isOk())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.id").value(userId.id().toString()))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.fullName").value("First Test User"))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.email").value("first@example.com"))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.password").doesNotExist());
+
+        Mockito.verify(getCurrentUserUseCase).execute(userId);
+    }
+
+    @Test
+    @DisplayName("Should return not found when the authenticated user no longer exists")
+    void shouldReturnNotFoundWhenCurrentUserNoLongerExists() throws Exception {
+        UserId userId = new UserId();
+        Mockito.when(getCurrentUserUseCase.execute(userId)).thenThrow(new ResourceNotFoundException("User not found"));
+
+        mockMvc.perform(MockMvcRequestBuilders.get(ME_URL)
+                        .with(SecurityMockMvcRequestPostProcessors.user(principal(userId))))
+                .andExpect(MockMvcResultMatchers.status().isNotFound())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.message").value("User not found"));
+    }
+
+    @Test
+    @DisplayName("Should reject reading the current user without authentication")
+    void shouldRejectAnonymousCurrentUserRead() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get(ME_URL))
+                .andExpect(MockMvcResultMatchers.status().isUnauthorized());
+
+        Mockito.verifyNoInteractions(getCurrentUserUseCase);
     }
 
     @Test
@@ -290,6 +335,11 @@ public class UserControllerTest {
         @Bean
         AddAiConfigurationUseCase addAiConfigurationUseCase() {
             return Mockito.mock(AddAiConfigurationUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
+        }
+
+        @Bean
+        GetCurrentUserUseCase getCurrentUserUseCase() {
+            return Mockito.mock(GetCurrentUserUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
         }
 
         @Bean

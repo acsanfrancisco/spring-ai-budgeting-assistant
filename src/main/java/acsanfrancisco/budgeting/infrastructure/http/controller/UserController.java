@@ -3,6 +3,7 @@ package acsanfrancisco.budgeting.infrastructure.http.controller;
 import acsanfrancisco.budgeting.application.output.AiConfigurationOutput;
 import acsanfrancisco.budgeting.application.output.UserOutput;
 import acsanfrancisco.budgeting.application.usecase.user.ChangeUserPasswordUseCase;
+import acsanfrancisco.budgeting.application.usecase.user.GetCurrentUserUseCase;
 import acsanfrancisco.budgeting.application.usecase.user.PersistUserUseCase;
 import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.AddAiConfigurationUseCase;
 import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.GetAiConfigurationUseCase;
@@ -33,12 +34,16 @@ public class UserController implements UserControllerDoc {
 
     private final GetAiConfigurationUseCase getAiConfigurationUseCase;
 
+    private final GetCurrentUserUseCase getCurrentUserUseCase;
+
     public UserController(PersistUserUseCase persistUserUseCase, AddAiConfigurationUseCase addAiConfigurationUseCase,
-                          ChangeUserPasswordUseCase changeUserPasswordUseCase, GetAiConfigurationUseCase getAiConfigurationUseCase) {
+                          ChangeUserPasswordUseCase changeUserPasswordUseCase, GetAiConfigurationUseCase getAiConfigurationUseCase,
+                          GetCurrentUserUseCase getCurrentUserUseCase) {
         this.persistUserUseCase = persistUserUseCase;
         this.addAiConfigurationUseCase = addAiConfigurationUseCase;
         this.changeUserPasswordUseCase = changeUserPasswordUseCase;
         this.getAiConfigurationUseCase = getAiConfigurationUseCase;
+        this.getCurrentUserUseCase = getCurrentUserUseCase;
     }
 
     @Override
@@ -46,6 +51,16 @@ public class UserController implements UserControllerDoc {
     public ResponseEntity<UserResponse> createUser(@RequestBody @Valid UserRequest request){
         UserOutput user = persistUserUseCase.execute(request.toInput());
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
+    }
+
+    @Override
+    @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<UserResponse> getCurrentUser(@AuthenticationPrincipal CustomUserDetails userDetails){
+        UserOutput output = getCurrentUserUseCase.execute(userDetails.getId());
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(UserResponse.from(output));
     }
 
     @Override

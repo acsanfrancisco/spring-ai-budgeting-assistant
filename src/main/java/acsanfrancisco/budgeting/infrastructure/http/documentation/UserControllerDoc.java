@@ -62,6 +62,32 @@ public interface UserControllerDoc {
 
     @SecurityRequirement(name = "bearerAuth")
     @Operation(
+            summary = "Get the authenticated user",
+            description = """
+                    Return the ID, full name, and email of the user identified by the bearer token.
+                    Authentication is required. No user ID parameter is accepted.
+                    The password is not returned.
+                    """,
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Authenticated user retrieved successfully",
+                            content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserResponse.class),
+                                    examples = @ExampleObject(value = """
+                                            {
+                                              "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                                              "fullName": "First Test User",
+                                              "email": "first@example.com"
+                                            }
+                                            """))),
+                    @ApiResponse(responseCode = "401", description = "Authentication is missing or invalid", content = @Content),
+                    @ApiResponse(responseCode = "404", description = "User not found",
+                            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorMessage.class)))
+            }
+    )
+    ResponseEntity<UserResponse> getCurrentUser(
+            @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails);
+
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
             summary = "Configure chat or transcription",
             description = """
                     Save the chat and transcription configuration for the authenticated user.
