@@ -5,6 +5,7 @@ import acsanfrancisco.budgeting.application.output.UserOutput;
 import acsanfrancisco.budgeting.application.usecase.user.ChangeUserPasswordUseCase;
 import acsanfrancisco.budgeting.application.usecase.user.PersistUserUseCase;
 import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.AddAiConfigurationUseCase;
+import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.GetAiConfigurationUseCase;
 import acsanfrancisco.budgeting.domain.user.UserId;
 import acsanfrancisco.budgeting.infrastructure.http.documentation.UserControllerDoc;
 import acsanfrancisco.budgeting.infrastructure.http.request.AiConfigurationRequest;
@@ -30,11 +31,14 @@ public class UserController implements UserControllerDoc {
 
     private final ChangeUserPasswordUseCase changeUserPasswordUseCase;
 
+    private final GetAiConfigurationUseCase getAiConfigurationUseCase;
+
     public UserController(PersistUserUseCase persistUserUseCase, AddAiConfigurationUseCase addAiConfigurationUseCase,
-                          ChangeUserPasswordUseCase changeUserPasswordUseCase) {
+                          ChangeUserPasswordUseCase changeUserPasswordUseCase, GetAiConfigurationUseCase getAiConfigurationUseCase) {
         this.persistUserUseCase = persistUserUseCase;
         this.addAiConfigurationUseCase = addAiConfigurationUseCase;
         this.changeUserPasswordUseCase = changeUserPasswordUseCase;
+        this.getAiConfigurationUseCase = getAiConfigurationUseCase;
     }
 
     @Override
@@ -56,6 +60,18 @@ public class UserController implements UserControllerDoc {
                 .status(HttpStatus.OK)
                 .body(AiConfigurationResponse.from(response));
 
+    }
+
+    @Override
+    @GetMapping("/ai-config")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<AiConfigurationResponse> getAiConfiguration(
+            @AuthenticationPrincipal CustomUserDetails userDetails){
+        UserId userId = userDetails.getId();
+        AiConfigurationOutput output = getAiConfigurationUseCase.execute(userId);
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(AiConfigurationResponse.from(output));
     }
 
     @Override

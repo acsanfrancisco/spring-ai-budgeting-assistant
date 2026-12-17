@@ -111,6 +111,45 @@ public interface UserControllerDoc {
 
     @SecurityRequirement(name = "bearerAuth")
     @Operation(
+            summary = "Get the AI configuration",
+            description = """
+                    Return the chat and transcription configuration of the authenticated user.
+                    Authentication is required. No user ID parameter is accepted.
+                    API keys are never included in the response. A non-null provider means its API key is saved.
+                    Voice requests need both transcription and chat configured.
+                    A user without AI configuration gets 200 with every field null.
+                    """,
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "AI configuration retrieved successfully, including when none is saved",
+                            content = @Content(mediaType = "application/json", schema = @Schema(implementation = AiConfigurationResponse.class),
+                                    examples = {
+                                            @ExampleObject(name = "Configured", value = """
+                                                    {
+                                                      "chatProvider": "OPENAI",
+                                                      "chatModel": "gpt-4.1-mini",
+                                                      "transcriptionProvider": "OPENAI",
+                                                      "transcriptionModel": "whisper-1"
+                                                    }
+                                                    """),
+                                            @ExampleObject(name = "Not configured", value = """
+                                                    {
+                                                      "chatProvider": null,
+                                                      "chatModel": null,
+                                                      "transcriptionProvider": null,
+                                                      "transcriptionModel": null
+                                                    }
+                                                    """)
+                                    })),
+                    @ApiResponse(responseCode = "401", description = "Authentication is missing or invalid", content = @Content),
+                    @ApiResponse(responseCode = "404", description = "User not found",
+                            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorMessage.class)))
+            }
+    )
+    ResponseEntity<AiConfigurationResponse> getAiConfiguration(
+            @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails);
+
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(
             summary = "Change the password",
             description = """
                     Change the password of the authenticated user. Authentication is required.

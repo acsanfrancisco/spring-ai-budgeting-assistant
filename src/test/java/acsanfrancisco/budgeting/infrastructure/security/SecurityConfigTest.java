@@ -11,6 +11,7 @@ import acsanfrancisco.budgeting.application.usecase.user.ChangeUserPasswordUseCa
 import acsanfrancisco.budgeting.application.usecase.user.PersistUserUseCase;
 import acsanfrancisco.budgeting.application.usecase.user.UserLoginUseCase;
 import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.AddAiConfigurationUseCase;
+import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.GetAiConfigurationUseCase;
 import acsanfrancisco.budgeting.domain.budget.BudgetStatus;
 import acsanfrancisco.budgeting.domain.transaction.Category;
 import acsanfrancisco.budgeting.domain.user.User;
@@ -193,7 +194,8 @@ public class SecurityConfigTest {
         String budgetPath = "/api/v1/budgets/00000000-0000-0000-0000-000000000001";
         return Stream.of(Arguments.of("GET", STATUS_URL), Arguments.of("POST", "/api/v1/budgets"),
                 Arguments.of("PATCH", budgetPath + "?limitAmount=10"), Arguments.of("DELETE", budgetPath),
-                Arguments.of("GET", "/api/v1/users"), Arguments.of("GET", LOGIN_URL));
+                Arguments.of("GET", "/api/v1/users"), Arguments.of("GET", "/api/v1/users/ai-config"),
+                Arguments.of("GET", LOGIN_URL));
     }
 
     static Stream<Arguments> invalidTokens() {
@@ -216,6 +218,9 @@ public class SecurityConfigTest {
             return Mockito.mock(AddAiConfigurationUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
         }
 
+        @Bean GetAiConfigurationUseCase getAiConfigurationUseCase() {
+            return Mockito.mock(GetAiConfigurationUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
+        }
         @Bean ChatClient.Builder chatClientBuilder(ChatClient chatClient) {
             ChatClient.Builder builder = Mockito.mock(ChatClient.Builder.class, Mockito.RETURNS_SELF);
             Mockito.when(builder.build()).thenReturn(chatClient);

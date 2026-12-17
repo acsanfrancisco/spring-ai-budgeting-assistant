@@ -4,10 +4,14 @@ import acsanfrancisco.budgeting.application.exception.PasswordMismatchException;
 import acsanfrancisco.budgeting.application.exception.ResourceAlreadyExistsException;
 import acsanfrancisco.budgeting.application.input.ChangePasswordInput;
 import acsanfrancisco.budgeting.application.input.CreateUserInput;
+import acsanfrancisco.budgeting.application.output.AiConfigurationOutput;
 import acsanfrancisco.budgeting.application.output.UserOutput;
 import acsanfrancisco.budgeting.application.usecase.user.ChangeUserPasswordUseCase;
 import acsanfrancisco.budgeting.application.usecase.user.PersistUserUseCase;
 import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.AddAiConfigurationUseCase;
+import acsanfrancisco.budgeting.application.usecase.useraiconfiguration.GetAiConfigurationUseCase;
+import acsanfrancisco.budgeting.domain.aiconfiguration.ChatProvider;
+import acsanfrancisco.budgeting.domain.aiconfiguration.TranscriptionProvider;
 import acsanfrancisco.budgeting.domain.user.Role;
 import acsanfrancisco.budgeting.domain.user.UserId;
 import acsanfrancisco.budgeting.infrastructure.http.request.ChangePasswordRequest;
@@ -57,12 +61,15 @@ public class UserControllerTest {
     @Autowired
     private ChangeUserPasswordUseCase changeUserPasswordUseCase;
 
+    @Autowired
+    private GetAiConfigurationUseCase getAiConfigurationUseCase;
+
     private UserRequest request;
     private UserOutput output;
 
     @BeforeEach
     void setUp() {
-        Mockito.reset(persistUserUseCase, changeUserPasswordUseCase);
+        Mockito.reset(persistUserUseCase, changeUserPasswordUseCase, getAiConfigurationUseCase);
         request = new UserRequest("First Test User", "first@example.com", "test-password");
         output = new UserOutput(UUID.randomUUID(), request.fullName(), request.email());
     }
@@ -160,6 +167,7 @@ public class UserControllerTest {
     }
 
     private static final String PASSWORD_URL = "/api/v1/users/password";
+    private static final String AI_CONFIG_URL = "/api/v1/users/ai-config";
     private static final ChangePasswordRequest PASSWORD_CHANGE =
             new ChangePasswordRequest("secret123", "new-secret456", "new-secret456");
 
@@ -209,6 +217,50 @@ public class UserControllerTest {
                 .andExpect(MockMvcResultMatchers.jsonPath("$.message").value("Current password is incorrect"));
     }
 
+    @Test
+    @DisplayName("Should return the AI configuration of the authenticated principal without API keys")
+    void shouldReturnAiConfigurationWithoutApiKeys() throws Exception {
+        UserId userId = new UserId();
+        Mockito.when(getAiConfigurationUseCase.execute(userId)).thenReturn(new AiConfigurationOutput(
+                ChatProvider.OPENAI, "gpt-4.1-mini", TranscriptionProvider.OPENAI, "whisper-1"));
+
+        mockMvc.perform(MockMvcRequestBuilders.get(AI_CONFIG_URL)
+                        .with(SecurityMockMvcRequestPostProcessors.user(principal(userId))))
+                .andExpect(MockMvcResultMatchers.status().isOk())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.chatProvider").value("OPENAI"))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.chatModel").value("gpt-4.1-mini"))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.transcriptionProvider").value("OPENAI"))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.transcriptionModel").value("whisper-1"))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.chatApiKey").doesNotExist())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.transcriptionApiKey").doesNotExist());
+
+        Mockito.verify(getAiConfigurationUseCase).execute(userId);
+    }
+
+    @Test
+    @DisplayName("Should return every AI configuration field null when nothing is configured")
+    void shouldReturnNullFieldsWhenAiIsNotConfigured() throws Exception {
+        UserId userId = new UserId();
+        Mockito.when(getAiConfigurationUseCase.execute(userId)).thenReturn(new AiConfigurationOutput(null, null, null, null));
+
+        mockMvc.perform(MockMvcRequestBuilders.get(AI_CONFIG_URL)
+                        .with(SecurityMockMvcRequestPostProcessors.user(principal(userId))))
+                .andExpect(MockMvcResultMatchers.status().isOk())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.chatProvider").isEmpty())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.chatModel").isEmpty())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.transcriptionProvider").isEmpty())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.transcriptionModel").isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should reject reading the AI configuration without authentication")
+    void shouldRejectAnonymousAiConfigurationRead() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get(AI_CONFIG_URL))
+                .andExpect(MockMvcResultMatchers.status().isUnauthorized());
+
+        Mockito.verifyNoInteractions(getAiConfigurationUseCase);
+    }
+
     @ParameterizedTest(name = "{index}: invalid {0}")
     @MethodSource("invalidPasswordChanges")
     @DisplayName("Should reject invalid password change fields without calling use case")
@@ -238,6 +290,11 @@ public class UserControllerTest {
         @Bean
         AddAiConfigurationUseCase addAiConfigurationUseCase() {
             return Mockito.mock(AddAiConfigurationUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
+        }
+
+        @Bean
+        GetAiConfigurationUseCase getAiConfigurationUseCase() {
+            return Mockito.mock(GetAiConfigurationUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
         }
 
         @Bean
