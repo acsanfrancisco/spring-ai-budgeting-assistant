@@ -98,8 +98,9 @@ public class TransactionTools {
 
     @Tool(name = "list-transaction-by-category-and-period",
     description = """
-    Lista lançamentos individuais de uma categoria para o usuário autenticado.
-    As datas inicial e final são inclusivas e independentes. Sem datas, pesquisa todo o histórico da categoria.
+    Lista lançamentos individuais do usuário autenticado.
+    Com categoria, traz só os lançamentos dela; sem categoria, traz os lançamentos de todas as categorias.
+    As datas inicial e final são inclusivas e independentes. Sem datas, pesquisa todo o histórico.
     Se o usuário não indicou um período, pergunte se quer só os lançamentos de hoje ou todo o histórico.
     Se pedir todo o histórico ou indicar uma das datas, siga o filtro solicitado diretamente.
     Sem page e size, retorna a primeira página com até 10 lançamentos, do mais recente para o mais antigo,
@@ -112,8 +113,9 @@ public class TransactionTools {
     """)
     public PageResult<TransactionOutput> listTransactions(
             @ToolParam(description = """
-                    Categoria dos lançamentos a consultar.
-                    Use uma categoria disponível, identificada pelo pedido do usuário.""") Category category,
+                    Categoria dos lançamentos a consultar, identificada pelo pedido do usuário.
+                    Omita quando o usuário pedir todos os lançamentos, sem citar uma categoria.""",
+                    required = false) Category category,
             @ToolParam(description = "Data inicial inclusiva (YYYY-MM-DD)", required = false) LocalDate from,
             @ToolParam(description = "Data final inclusiva (YYYY-MM-DD)", required = false) LocalDate to,
             @ToolParam(description = """

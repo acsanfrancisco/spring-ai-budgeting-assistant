@@ -173,6 +173,19 @@ class TransactionToolsTest {
     }
 
     @Test
+    @DisplayName("Should list all categories when category is omitted")
+    void shouldListAllCategoriesWhenCategoryIsOmitted() {
+        PageQuery pageQuery = new PageQuery(0, 10);
+        when(transactions.findByCategoryAndPeriod(null, userId, null, null, pageQuery))
+                .thenReturn(new PageResult<>(List.of(transaction), 0, 10, 1));
+
+        PageResult<TransactionOutput> output = tools.listTransactions(null, null, null, null, null, context);
+
+        assertThat(output.totalElements()).isEqualTo(1);
+        verify(transactions).findByCategoryAndPeriod(null, userId, null, null, pageQuery);
+    }
+
+    @Test
     @DisplayName("Should filter by each date alone")
     void shouldFilterByEachDateAlone() {
         PageQuery pageQuery = new PageQuery(0, 10);
