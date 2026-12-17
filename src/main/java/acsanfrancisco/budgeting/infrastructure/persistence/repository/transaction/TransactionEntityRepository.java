@@ -21,7 +21,7 @@ public interface TransactionEntityRepository extends JpaRepository<TransactionEn
     @Query("""
     SELECT t FROM TransactionEntity t
     WHERE t.user.id = :userId
-      AND t.category = :category
+      AND t.category = coalesce(:category, t.category)
       AND t.date BETWEEN coalesce(:from, t.date) AND coalesce(:to, t.date)
     ORDER BY t.date DESC, t.id DESC
     """)

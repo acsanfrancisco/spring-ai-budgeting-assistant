@@ -71,7 +71,7 @@ public class TransactionController implements TransactionControllerDoc {
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<PageResponse<TransactionResponse>> findTransactionsByCategoryAndPeriodUseCase(
-            @RequestParam("category") Category category,
+            @RequestParam(value = "category", required = false) Category category,
             @RequestParam(value = "from", required = false) @DateTimeFormat(pattern = "dd/MM/yyyy") LocalDate from,
             @RequestParam(value = "to", required = false) @DateTimeFormat(pattern = "dd/MM/yyyy") LocalDate to,
             @RequestParam(value = "page", defaultValue = "0") int page,

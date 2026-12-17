@@ -132,6 +132,20 @@ public class TransactionControllerTest {
     }
 
     @Test
+    @DisplayName("Should list all categories when category is omitted")
+    void shouldListAllCategoriesWhenCategoryIsOmitted() throws Exception {
+        Mockito.when(findUseCase.execute(null, userId, null, null, new PageQuery(0, 20)))
+                .thenReturn(new PageResult<>(List.of(output), 0, 20, 1));
+
+        mockMvc.perform(get(URL).with(user(principal)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(transactionId.id().toString()))
+                .andExpect(jsonPath("$.totalElements").value(1));
+
+        Mockito.verify(findUseCase).execute(null, userId, null, null, new PageQuery(0, 20));
+    }
+
+    @Test
     @DisplayName("Should forward explicit pagination and serialize an empty page")
     void shouldListWithExplicitPagination() throws Exception {
         Mockito.when(findUseCase.execute(Category.GROCERIES, userId, PERIOD.atDay(1), PERIOD.atEndOfMonth(), new PageQuery(2, 5)))
@@ -285,8 +299,7 @@ public class TransactionControllerTest {
     }
 
     static Stream<Arguments> invalidListQueries() {
-        return Stream.of(Arguments.of("missing category", "?from=01/11/2026&to=30/11/2026"),
-                Arguments.of("invalid end date", "?category=GROCERIES&to=invalid"),
+        return Stream.of(Arguments.of("invalid end date", "?category=GROCERIES&to=invalid"),
                 Arguments.of("invalid category", "?category=INVALID&from=01/11/2026&to=30/11/2026"),
                 Arguments.of("invalid start date", "?category=GROCERIES&from=invalid"),
                 Arguments.of("negative page", "?category=GROCERIES&from=01/11/2026&to=30/11/2026&page=-1"),

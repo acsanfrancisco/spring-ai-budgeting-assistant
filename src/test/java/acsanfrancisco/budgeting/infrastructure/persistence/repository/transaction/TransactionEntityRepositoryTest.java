@@ -29,7 +29,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @DataJpaTest
 @Testcontainers
@@ -110,6 +112,28 @@ public class TransactionEntityRepositoryTest {
         Assertions.assertEquals(4, result.getTotalElements());
         Assertions.assertEquals(List.of(END_DATE, END_DATE.minusDays(1), START_DATE, START_DATE.minusDays(1)),
                 result.stream().map(TransactionEntity::getDate).toList());
+    }
+
+    @Test
+    @DisplayName("Should return all categories for provided user ID when category is null")
+    void shouldFindAllCategoriesWhenCategoryIsNull() {
+        Page<TransactionEntity> result = transactionRepository.findByCategoryAndPeriod(
+                null, USER_ID, null, null, PageRequest.of(0, 10));
+
+        Assertions.assertEquals(6, result.getTotalElements());
+        Assertions.assertEquals(Set.of(Category.GROCERIES, Category.AUTO, Category.SALARY),
+                result.stream().map(TransactionEntity::getCategory).collect(Collectors.toSet()));
+        Assertions.assertTrue(result.stream().allMatch(t -> t.getUser().getId().equals(USER_ID)));
+    }
+
+    @Test
+    @DisplayName("Should apply dates to all categories when category is null")
+    void shouldFilterAllCategoriesByDates() {
+        Page<TransactionEntity> result = transactionRepository.findByCategoryAndPeriod(
+                null, USER_ID, START_DATE, END_DATE.minusDays(1), PageRequest.of(0, 10));
+
+        Assertions.assertEquals(4, result.getTotalElements());
+        Assertions.assertTrue(result.stream().noneMatch(t -> t.getDate().isBefore(START_DATE) || !t.getDate().isBefore(END_DATE)));
     }
 
     @Test

@@ -63,8 +63,9 @@ public interface TransactionControllerDoc {
             @RequestBody @Valid TransactionRequest request,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails);
 
-    @Operation(summary = "List transactions by category and optional dates", description = """
-            Return one page of the authenticated user's transactions matching the required category. Optional from and to dates (dd/MM/yyyy) are independent and inclusive.
+    @Operation(summary = "List transactions with optional category and dates", description = """
+            Return one page of the authenticated user's transactions. With a category, only that category is returned; without it, all categories are listed.
+            Optional from and to dates (dd/MM/yyyy) are independent and inclusive.
             Page numbering starts at zero. Default page is 0 and default size is 20.
             Results are ordered by transaction date descending, then by ID descending.
             Page must be non-negative and size must be between 1 and 100.
@@ -92,12 +93,12 @@ public interface TransactionControllerDoc {
                                 "totalElements" : 1
                             }
                             """))),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid filters or pagination parameters",
+            @ApiResponse(responseCode = "400", description = "Invalid filters or pagination parameters",
                     content = @Content(schema = @Schema(implementation = ErrorMessage.class)))
     })
     ResponseEntity<PageResponse<TransactionResponse>> findTransactionsByCategoryAndPeriodUseCase(
-            @Parameter(description = "Category to filter", required = true, example = "GROCERIES")
-            @RequestParam("category") Category category,
+            @Parameter(description = "Category to filter; omit to list all categories", example = "GROCERIES")
+            @RequestParam(value = "category", required = false) Category category,
             @Parameter(description = "Start date, inclusive, in dd/MM/yyyy format", example = "01/11/2026",
                     schema = @Schema(type = "string"))
             @RequestParam(value = "from", required = false) @DateTimeFormat(pattern = "dd/MM/yyyy") LocalDate from,
