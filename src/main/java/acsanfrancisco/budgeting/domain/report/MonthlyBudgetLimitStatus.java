@@ -1,10 +1,16 @@
 package acsanfrancisco.budgeting.domain.report;
 
+import acsanfrancisco.budgeting.domain.budget.BudgetLimitId;
 import acsanfrancisco.budgeting.domain.budget.BudgetStatus;
+import acsanfrancisco.budgeting.domain.transaction.Category;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-public record MonthlyBudgetLimitStatus(BigDecimal limitAmount, BigDecimal spent) {
+/**
+ * Spending of one expense category in a month against its limit.
+ * The id and limitAmount are null when no limit is configured for the category and month.
+ */
+public record MonthlyBudgetLimitStatus(BudgetLimitId id, Category category, BigDecimal limitAmount, BigDecimal spent) {
 
     public BigDecimal remaining(){
         return limitAmount == null ? null : limitAmount.subtract(spent);

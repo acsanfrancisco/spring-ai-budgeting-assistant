@@ -25,6 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.math.BigDecimal;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.UUID;
 
 @DataJpaTest
@@ -133,6 +134,8 @@ public class JpaBudgetLimitRepositoryTest {
     void shouldMapMonthlyStatusUsingRequestedPeriod() {
         MonthlyBudgetLimitStatus status = budgetLimitRepository.getBudgetLimitStatus(PERIOD, USER_ID, Category.GROCERIES);
 
+        Assertions.assertEquals(BUDGET_LIMIT_ID, status.id());
+        Assertions.assertEquals(Category.GROCERIES, status.category());
         Assertions.assertEquals(new BigDecimal("500.00"), status.limitAmount());
         Assertions.assertEquals(new BigDecimal("150.30"), status.spent());
     }
@@ -151,8 +154,30 @@ public class JpaBudgetLimitRepositoryTest {
     void shouldReturnUnconfiguredStatusWhenBudgetDoesNotExist() {
         MonthlyBudgetLimitStatus status = budgetLimitRepository.getBudgetLimitStatus(PERIOD, USER_ID, Category.AUTO);
 
+        Assertions.assertNull(status.id());
+        Assertions.assertEquals(Category.AUTO, status.category());
         Assertions.assertNull(status.limitAmount());
         Assertions.assertEquals(BigDecimal.ZERO, status.spent());
+    }
+
+    @Test
+    @DisplayName("Should list only the provided user's limits for the month ordered by category")
+    void shouldListMonthlyBudgetLimitsForProvidedUser() {
+        List<MonthlyBudgetLimitStatus> statuses = budgetLimitRepository.findBudgetLimitStatusesByPeriod(PERIOD, USER_ID);
+
+        Assertions.assertEquals(List.of(Category.GROCERIES, Category.PHARMA),
+                statuses.stream().map(MonthlyBudgetLimitStatus::category).toList());
+        Assertions.assertEquals(BUDGET_LIMIT_ID, statuses.getFirst().id());
+        Assertions.assertEquals(new BigDecimal("500.00"), statuses.getFirst().limitAmount());
+        Assertions.assertEquals(new BigDecimal("150.30"), statuses.getFirst().spent());
+        Assertions.assertEquals(new BigDecimal("200.00"), statuses.get(1).limitAmount());
+        Assertions.assertEquals(BigDecimal.ZERO, statuses.get(1).spent());
+    }
+
+    @Test
+    @DisplayName("Should list no limits for a month without configured limits")
+    void shouldListNoLimitsForMonthWithoutLimits() {
+        Assertions.assertTrue(budgetLimitRepository.findBudgetLimitStatusesByPeriod(PERIOD.plusMonths(1), USER_ID).isEmpty());
     }
 
     @Test

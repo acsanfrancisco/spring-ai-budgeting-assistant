@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -54,9 +55,24 @@ public class JpaBudgetLimitRepository implements BudgetLimitRepository {
         MonthlyBudgetLimitStatusProjection projection = budgetLimitEntityRepository
                 .getBudgetLimitStatus(period, startDate, endDate, userId.id(), category);
         if(projection == null){
-            return new MonthlyBudgetLimitStatus(null,  BigDecimal.ZERO);
+            return new MonthlyBudgetLimitStatus(null, category, null, BigDecimal.ZERO);
         }
+        return toStatus(projection);
+    }
+
+    @Override
+    public List<MonthlyBudgetLimitStatus> findBudgetLimitStatusesByPeriod(YearMonth period, UserId userId) {
+        return budgetLimitEntityRepository
+                .findBudgetLimitStatusesByPeriod(period, period.atDay(1), period.plusMonths(1).atDay(1), userId.id())
+                .stream()
+                .map(JpaBudgetLimitRepository::toStatus)
+                .toList();
+    }
+
+    private static MonthlyBudgetLimitStatus toStatus(MonthlyBudgetLimitStatusProjection projection) {
         return new MonthlyBudgetLimitStatus(
+                new BudgetLimitId(projection.getId()),
+                projection.getCategory(),
                 projection.getLimit(),
                 projection.getSpent() == null ? BigDecimal.ZERO : projection.getSpent());
     }

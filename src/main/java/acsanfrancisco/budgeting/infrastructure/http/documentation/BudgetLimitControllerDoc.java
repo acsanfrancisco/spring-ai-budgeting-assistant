@@ -8,6 +8,7 @@ import acsanfrancisco.budgeting.infrastructure.http.response.BudgetLimitStatusRe
 import acsanfrancisco.budgeting.infrastructure.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import java.math.BigDecimal;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.UUID;
 
 @Tag(
@@ -78,7 +80,8 @@ public interface BudgetLimitControllerDoc {
                     Consult the spending limit, expenses, remaining amount, and percentage used for an expense category and month.
                     Status is WITHIN_LIMIT below 80%, NEAR_LIMIT from 80% to below 100%, AT_LIMIT at 100%,
                     and EXCEEDED above 100%. Remaining amount can be negative and percentage can exceed 100.
-                    If no budget is configured, return 200 with status NOT_CONFIGURED, null limit,
+                    The response carries the budget limit id, used to update or delete the limit.
+                    If no budget is configured, return 200 with status NOT_CONFIGURED, null id, limit,
                     remaining and percentage. The current implementation returns spent as zero in that case.
                     """,
             responses = {
@@ -98,6 +101,45 @@ public interface BudgetLimitControllerDoc {
                     schema = @Schema(allowableValues = {"GROCERIES", "PHARMA", "AUTO", "HEALTH", "TRANSPORT", "HOUSING",
                             "ENTERTAINMENT", "PERSONAL_CARE", "EDUCATION", "OTHER_EXPENSES"}))
             @RequestParam("category") Category category,
+            @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails);
+
+    @Operation(
+            summary = "List monthly budget limits",
+            description = """
+                    List every budget limit the authenticated user configured for the month, ordered by category,
+                    each with its id, spending limit, expenses, remaining amount, percentage used and status.
+                    Use the id to update or delete a limit. Status follows the same rules as the budget status endpoint.
+                    Categories without a configured limit are not listed. A month without limits returns 200 with an empty array.
+                    There is at most one limit per expense category, so the list is not paginated.
+                    """,
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Budget limits retrieved successfully, possibly empty",
+                            content = @Content(mediaType = "application/json",
+                                    array = @ArraySchema(schema = @Schema(implementation = BudgetLimitStatusResponse.class)),
+                                    examples = @ExampleObject(value = """
+                                            [
+                                                {
+                                                    "id" : "6f1c2b9e-3d4a-4e8b-9c1d-2a3b4c5d6e7f",
+                                                    "category" : "GROCERIES",
+                                                    "period" : "11/2026",
+                                                    "status" : "WITHIN_LIMIT",
+                                                    "limit" : 500.00,
+                                                    "spent" : 150.30,
+                                                    "remaining" : 349.70,
+                                                    "percentage" : 30.06
+                                                }
+                                            ]
+                                            """))),
+                    @ApiResponse(responseCode = "400", description = "Period is missing or invalid",
+                            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorMessage.class))),
+                    @ApiResponse(responseCode = "404", description = "User not found",
+                            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorMessage.class)))
+            }
+    )
+    ResponseEntity<List<BudgetLimitStatusResponse>> listMonthlyBudgetLimits(
+            @Parameter(description = "Month to list in MM/yyyy format", required = true, example = "11/2026",
+                    schema = @Schema(type = "string"))
+            @RequestParam("period") @DateTimeFormat(pattern = "MM/yyyy") YearMonth period,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails);
 
     @Operation(

@@ -4,6 +4,7 @@ import acsanfrancisco.budgeting.application.output.BudgetLimitOutput;
 import acsanfrancisco.budgeting.application.output.MonthlyBudgetLimitStatusOutput;
 import acsanfrancisco.budgeting.application.usecase.budget.DeleteBudgetLimitUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.GetBudgetLimitStatusUseCase;
+import acsanfrancisco.budgeting.application.usecase.budget.ListMonthlyBudgetLimitsUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.PersistBudgetLimitUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.UpdateBudgetLimitUseCase;
 import acsanfrancisco.budgeting.domain.budget.BudgetLimitId;
@@ -23,6 +24,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -33,13 +35,16 @@ public class BudgetLimitController implements BudgetLimitControllerDoc {
     private final GetBudgetLimitStatusUseCase getBudgetLimitStatusUseCase;
     private final UpdateBudgetLimitUseCase updateBudgetLimitUseCase;
     private final DeleteBudgetLimitUseCase deleteBudgetLimitUseCase;
+    private final ListMonthlyBudgetLimitsUseCase listMonthlyBudgetLimitsUseCase;
 
     public BudgetLimitController(PersistBudgetLimitUseCase persistBudgetLimitUseCase,  GetBudgetLimitStatusUseCase getBudgetLimitStatusUseCase,
-                                 UpdateBudgetLimitUseCase updateBudgetLimitUseCase, DeleteBudgetLimitUseCase deleteBudgetLimitUseCase) {
+                                 UpdateBudgetLimitUseCase updateBudgetLimitUseCase, DeleteBudgetLimitUseCase deleteBudgetLimitUseCase,
+                                 ListMonthlyBudgetLimitsUseCase listMonthlyBudgetLimitsUseCase) {
         this.persistBudgetLimitUseCase = persistBudgetLimitUseCase;
         this.getBudgetLimitStatusUseCase = getBudgetLimitStatusUseCase;
         this.updateBudgetLimitUseCase = updateBudgetLimitUseCase;
         this.deleteBudgetLimitUseCase = deleteBudgetLimitUseCase;
+        this.listMonthlyBudgetLimitsUseCase = listMonthlyBudgetLimitsUseCase;
     }
 
     @Override
@@ -67,6 +72,21 @@ public class BudgetLimitController implements BudgetLimitControllerDoc {
         return ResponseEntity
                 .status(HttpStatus.OK)
                 .body(BudgetLimitStatusResponse.from(period, budgetLimitStatusOutput));
+    }
+
+    @Override
+    @GetMapping("/monthly")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<BudgetLimitStatusResponse>> listMonthlyBudgetLimits(
+            @RequestParam("period") @DateTimeFormat(pattern = "MM/yyyy") YearMonth period,
+            @AuthenticationPrincipal CustomUserDetails userDetails){
+        UserId userId = userDetails.getId();
+        List<BudgetLimitStatusResponse> budgetLimits = listMonthlyBudgetLimitsUseCase.execute(period, userId).stream()
+                .map(output -> BudgetLimitStatusResponse.from(period, output))
+                .toList();
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(budgetLimits);
     }
 
     @Override

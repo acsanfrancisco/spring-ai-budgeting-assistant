@@ -6,6 +6,7 @@ import acsanfrancisco.budgeting.application.output.BudgetLimitOutput;
 import acsanfrancisco.budgeting.application.output.MonthlyBudgetLimitStatusOutput;
 import acsanfrancisco.budgeting.application.usecase.budget.DeleteBudgetLimitUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.GetBudgetLimitStatusUseCase;
+import acsanfrancisco.budgeting.application.usecase.budget.ListMonthlyBudgetLimitsUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.PersistBudgetLimitUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.UpdateBudgetLimitUseCase;
 import acsanfrancisco.budgeting.domain.budget.BudgetLimitId;
@@ -40,6 +41,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -61,6 +63,7 @@ public class BudgetLimitControllerTest {
     @Autowired private GetBudgetLimitStatusUseCase statusUseCase;
     @Autowired private UpdateBudgetLimitUseCase updateUseCase;
     @Autowired private DeleteBudgetLimitUseCase deleteUseCase;
+    @Autowired private ListMonthlyBudgetLimitsUseCase listUseCase;
 
     private UserId userId;
     private CustomUserDetails principal;
@@ -70,7 +73,7 @@ public class BudgetLimitControllerTest {
 
     @BeforeEach
     void setUp() {
-        Mockito.reset(persistUseCase, statusUseCase, updateUseCase, deleteUseCase);
+        Mockito.reset(persistUseCase, statusUseCase, updateUseCase, deleteUseCase, listUseCase);
         userId = new UserId();
         principal = new CustomUserDetails(userId, "first@example.com", "encoded-password", Set.of(Role.ROLE_USER));
         budgetLimitId = new BudgetLimitId();
@@ -116,12 +119,14 @@ public class BudgetLimitControllerTest {
     @DisplayName("Should return monthly budget status using authenticated principal ID")
     void shouldReturnBudgetLimitStatus() throws Exception {
         Mockito.when(statusUseCase.execute(PERIOD, userId, Category.GROCERIES)).thenReturn(
-                new MonthlyBudgetLimitStatusOutput(BudgetStatus.NEAR_LIMIT, new BigDecimal("500.00"),
+                new MonthlyBudgetLimitStatusOutput(budgetLimitId.id(), Category.GROCERIES, BudgetStatus.NEAR_LIMIT, new BigDecimal("500.00"),
                         new BigDecimal("400.00"), new BigDecimal("100.00"), new BigDecimal("80.00")));
 
         mockMvc.perform(get(URL).with(user(principal)).param("period", "11/2026").param("category", "GROCERIES")
                         .param("userId", UUID.randomUUID().toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.period").value("11/2026"))
+                .andExpect(jsonPath("$.id").value(budgetLimitId.id().toString()))
+                .andExpect(jsonPath("$.category").value("GROCERIES"))
                 .andExpect(jsonPath("$.status").value("NEAR_LIMIT"))
                 .andExpect(jsonPath("$.limit").value(500.00)).andExpect(jsonPath("$.spent").value(400.00))
                 .andExpect(jsonPath("$.remaining").value(100.00)).andExpect(jsonPath("$.percentage").value(80.00));
@@ -130,13 +135,54 @@ public class BudgetLimitControllerTest {
     }
 
     @Test
+    @DisplayName("Should list monthly budget limits with their IDs using authenticated principal ID")
+    void shouldListMonthlyBudgetLimits() throws Exception {
+        Mockito.when(listUseCase.execute(PERIOD, userId)).thenReturn(List.of(
+                new MonthlyBudgetLimitStatusOutput(budgetLimitId.id(), Category.GROCERIES, BudgetStatus.WITHIN_LIMIT,
+                        new BigDecimal("500.00"), new BigDecimal("150.30"), new BigDecimal("349.70"), new BigDecimal("30.06"))));
+
+        mockMvc.perform(get(URL + "/monthly").with(user(principal)).param("period", "11/2026")
+                        .param("userId", UUID.randomUUID().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(budgetLimitId.id().toString()))
+                .andExpect(jsonPath("$[0].category").value("GROCERIES"))
+                .andExpect(jsonPath("$[0].period").value("11/2026"))
+                .andExpect(jsonPath("$[0].status").value("WITHIN_LIMIT"))
+                .andExpect(jsonPath("$[0].limit").value(500.00)).andExpect(jsonPath("$[0].spent").value(150.30))
+                .andExpect(jsonPath("$[0].remaining").value(349.70)).andExpect(jsonPath("$[0].percentage").value(30.06));
+
+        Mockito.verify(listUseCase).execute(PERIOD, userId);
+    }
+
+    @Test
+    @DisplayName("Should return an empty array when the month has no budget limits")
+    void shouldReturnEmptyListForMonthWithoutLimits() throws Exception {
+        Mockito.when(listUseCase.execute(PERIOD, userId)).thenReturn(List.of());
+
+        mockMvc.perform(get(URL + "/monthly").with(user(principal)).param("period", "11/2026"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "?period=invalid", "?period=13/2026"})
+    @DisplayName("Should reject a missing or invalid period when listing budget limits")
+    void shouldRejectInvalidPeriodWhenListing(String query) throws Exception {
+        mockMvc.perform(get(URL + "/monthly" + query).with(user(principal)))
+                .andExpect(status().isBadRequest());
+
+        Mockito.verifyNoInteractions(listUseCase);
+    }
+
+    @Test
     @DisplayName("Should serialize unconfigured budget status returned by use case")
     void shouldReturnUnconfiguredStatus() throws Exception {
         Mockito.when(statusUseCase.execute(PERIOD, userId, Category.GROCERIES)).thenReturn(
-                new MonthlyBudgetLimitStatusOutput(BudgetStatus.NOT_CONFIGURED, null, BigDecimal.ZERO, null, null));
+                new MonthlyBudgetLimitStatusOutput(null, Category.GROCERIES, BudgetStatus.NOT_CONFIGURED, null, BigDecimal.ZERO, null, null));
 
         mockMvc.perform(get(URL).with(user(principal)).param("period", "11/2026").param("category", "GROCERIES"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("NOT_CONFIGURED"))
+                .andExpect(jsonPath("$.id").isEmpty()).andExpect(jsonPath("$.category").value("GROCERIES"))
                 .andExpect(jsonPath("$.spent").value(0)).andExpect(jsonPath("$.limit").isEmpty())
                 .andExpect(jsonPath("$.remaining").isEmpty()).andExpect(jsonPath("$.percentage").isEmpty());
     }
@@ -288,6 +334,9 @@ public class BudgetLimitControllerTest {
         }
         @Bean UpdateBudgetLimitUseCase updateUseCase() {
             return Mockito.mock(UpdateBudgetLimitUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
+        }
+        @Bean ListMonthlyBudgetLimitsUseCase listUseCase() {
+            return Mockito.mock(ListMonthlyBudgetLimitsUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
         }
         @Bean DeleteBudgetLimitUseCase deleteUseCase() {
             return Mockito.mock(DeleteBudgetLimitUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));

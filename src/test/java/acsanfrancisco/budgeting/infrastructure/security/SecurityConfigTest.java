@@ -4,6 +4,7 @@ import acsanfrancisco.budgeting.application.output.MonthlyBudgetLimitStatusOutpu
 import acsanfrancisco.budgeting.application.output.UserOutput;
 import acsanfrancisco.budgeting.application.usecase.budget.DeleteBudgetLimitUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.GetBudgetLimitStatusUseCase;
+import acsanfrancisco.budgeting.application.usecase.budget.ListMonthlyBudgetLimitsUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.PersistBudgetLimitUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.UpdateBudgetLimitUseCase;
 import acsanfrancisco.budgeting.application.usecase.user.ChangeUserPasswordUseCase;
@@ -95,7 +96,7 @@ public class SecurityConfigTest {
     @DisplayName("Should log in with real BCrypt authentication and JWT then access protected budget endpoint")
     void shouldAuthenticateLoginAndAuthorizeWithRealToken() throws Exception {
         Mockito.when(statusUseCase.execute(YearMonth.of(2026, 11), user.getId(), Category.GROCERIES))
-                .thenReturn(new MonthlyBudgetLimitStatusOutput(BudgetStatus.NOT_CONFIGURED, null,
+                .thenReturn(new MonthlyBudgetLimitStatusOutput(null, Category.GROCERIES, BudgetStatus.NOT_CONFIGURED, null,
                         java.math.BigDecimal.ZERO, null, null));
 
         MvcResult login = mockMvc.perform(post(LOGIN_URL).contentType(MediaType.APPLICATION_JSON).content("""
@@ -234,6 +235,9 @@ public class SecurityConfigTest {
         }
         @Bean UpdateBudgetLimitUseCase updateUseCase() {
             return Mockito.mock(UpdateBudgetLimitUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
+        }
+        @Bean ListMonthlyBudgetLimitsUseCase listUseCase() {
+            return Mockito.mock(ListMonthlyBudgetLimitsUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));
         }
         @Bean DeleteBudgetLimitUseCase deleteUseCase() {
             return Mockito.mock(DeleteBudgetLimitUseCase.class, Mockito.withSettings().mockMaker(MockMakers.SUBCLASS));

@@ -2,6 +2,7 @@ package acsanfrancisco.budgeting.application.usecase.budget;
 
 import acsanfrancisco.budgeting.application.exception.ResourceNotFoundException;
 import acsanfrancisco.budgeting.application.output.MonthlyBudgetLimitStatusOutput;
+import acsanfrancisco.budgeting.domain.budget.BudgetLimitId;
 import acsanfrancisco.budgeting.domain.budget.BudgetLimitRepository;
 import acsanfrancisco.budgeting.domain.budget.BudgetStatus;
 import acsanfrancisco.budgeting.domain.report.MonthlyBudgetLimitStatus;
@@ -53,7 +54,7 @@ public class GetBudgetLimitStatusUseCaseTest {
     @DisplayName("Should return WITHIN_LIMIT without expenses")
     void shouldReturnStatusWithoutExpenses() {
         Mockito.when(userRepository.findById(userId)).thenReturn(Optional.of(user));
-        MonthlyBudgetLimitStatus budgetLimitStatus = new MonthlyBudgetLimitStatus(new BigDecimal("500.00"), new BigDecimal("0.00"));
+        MonthlyBudgetLimitStatus budgetLimitStatus = new MonthlyBudgetLimitStatus(new BudgetLimitId(), category, new BigDecimal("500.00"), new BigDecimal("0.00"));
         Mockito.when(budgetLimitRepository.getBudgetLimitStatus(period, userId, category))
                 .thenReturn(budgetLimitStatus);
 
@@ -72,7 +73,7 @@ public class GetBudgetLimitStatusUseCaseTest {
     void shouldReturnStatusBelowWarningThreshold() {
         Mockito.when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         MonthlyBudgetLimitStatus budgetLimitStatus =
-                new MonthlyBudgetLimitStatus(new BigDecimal("500.00"), new BigDecimal("399.99"));
+                new MonthlyBudgetLimitStatus(new BudgetLimitId(), category, new BigDecimal("500.00"), new BigDecimal("399.99"));
         Mockito.when(budgetLimitRepository.getBudgetLimitStatus(period, userId, category))
                 .thenReturn(budgetLimitStatus);
 
@@ -91,7 +92,7 @@ public class GetBudgetLimitStatusUseCaseTest {
     void shouldReturnStatusAtWarningThreshold() {
         Mockito.when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         MonthlyBudgetLimitStatus budgetLimitStatus =
-                new MonthlyBudgetLimitStatus(new BigDecimal("500.00"), new BigDecimal("400.00"));
+                new MonthlyBudgetLimitStatus(new BudgetLimitId(), category, new BigDecimal("500.00"), new BigDecimal("400.00"));
         Mockito.when(budgetLimitRepository.getBudgetLimitStatus(period, userId, category))
                 .thenReturn(budgetLimitStatus);
 
@@ -110,7 +111,7 @@ public class GetBudgetLimitStatusUseCaseTest {
     void shouldReturnStatusAtLimit() {
         Mockito.when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         MonthlyBudgetLimitStatus budgetLimitStatus =
-                new MonthlyBudgetLimitStatus(new BigDecimal("500.00"), new BigDecimal("500.00"));
+                new MonthlyBudgetLimitStatus(new BudgetLimitId(), category, new BigDecimal("500.00"), new BigDecimal("500.00"));
         Mockito.when(budgetLimitRepository.getBudgetLimitStatus(period, userId, category))
                 .thenReturn(budgetLimitStatus);
 
@@ -129,7 +130,7 @@ public class GetBudgetLimitStatusUseCaseTest {
     void shouldReturnStatusAboveLimit() {
         Mockito.when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         MonthlyBudgetLimitStatus budgetLimitStatus =
-                new MonthlyBudgetLimitStatus(new BigDecimal("500.00"), new BigDecimal("600.00"));
+                new MonthlyBudgetLimitStatus(new BudgetLimitId(), category, new BigDecimal("500.00"), new BigDecimal("600.00"));
         Mockito.when(budgetLimitRepository.getBudgetLimitStatus(period, userId, category))
                 .thenReturn(budgetLimitStatus);
 
@@ -148,7 +149,7 @@ public class GetBudgetLimitStatusUseCaseTest {
     void shouldReturnNotConfiguredWhenNoBudgetLimitExists() {
         Mockito.when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         Mockito.when(budgetLimitRepository.getBudgetLimitStatus(period, userId, category))
-                .thenReturn(new MonthlyBudgetLimitStatus(null, BigDecimal.ZERO));
+                .thenReturn(new MonthlyBudgetLimitStatus(null, category, null, BigDecimal.ZERO));
 
         MonthlyBudgetLimitStatusOutput output = getBudgetLimitStatusUseCase.execute(period, userId, category);
 

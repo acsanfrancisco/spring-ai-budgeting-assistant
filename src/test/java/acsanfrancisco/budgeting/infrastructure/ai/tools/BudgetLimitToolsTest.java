@@ -5,6 +5,7 @@ import acsanfrancisco.budgeting.application.output.BudgetLimitOutput;
 import acsanfrancisco.budgeting.application.usecase.budget.GetBudgetLimitStatusUseCase;
 import acsanfrancisco.budgeting.application.usecase.budget.PersistBudgetLimitUseCase;
 import acsanfrancisco.budgeting.domain.budget.BudgetLimit;
+import acsanfrancisco.budgeting.domain.budget.BudgetLimitId;
 import acsanfrancisco.budgeting.domain.budget.BudgetLimitRepository;
 import acsanfrancisco.budgeting.domain.budget.BudgetStatus;
 import acsanfrancisco.budgeting.domain.report.MonthlyBudgetLimitStatus;
@@ -92,7 +93,7 @@ class BudgetLimitToolsTest {
     void shouldQueryBudgetLimitStatusForAuthenticatedUser() {
         when(users.findById(userId)).thenReturn(Optional.of(user));
         when(budgets.getBudgetLimitStatus(period, userId, category))
-                .thenReturn(new MonthlyBudgetLimitStatus(limit, new BigDecimal("400.00")));
+                .thenReturn(new MonthlyBudgetLimitStatus(new BudgetLimitId(), category, limit, new BigDecimal("400.00")));
 
         var output = tools.budgetLimitStatus("2026-11", category, context);
 
