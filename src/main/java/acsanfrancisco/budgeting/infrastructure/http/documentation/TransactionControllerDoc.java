@@ -74,25 +74,7 @@ public interface TransactionControllerDoc {
             No matches or a page beyond the result returns 200 with an empty content array.
             """, responses = {
             @ApiResponse(responseCode = "200", description = "Transaction page retrieved successfully",
-                    useReturnTypeSchema = true,
-                    content = @Content(mediaType = "application/json", examples = @ExampleObject(value = """
-                            {
-                                "content":
-                                    [
-                                        {
-                                            "id" : "34f5ae89-54eb-4ef7-9108-0fdc844898b4",
-                                            "description" : "Weekly groceries",
-                                            "amount" : 120.50,
-                                            "category" : "GROCERIES",
-                                            "date" : "07/11/2026"
-                                            ,"type" : "EXPENSE"
-                                        }
-                                    ],
-                                "page" : 0,
-                                "size" : 20,
-                                "totalElements" : 1
-                            }
-                            """))),
+                    useReturnTypeSchema = true),
             @ApiResponse(responseCode = "400", description = "Invalid filters or pagination parameters",
                     content = @Content(schema = @Schema(implementation = ErrorMessage.class)))
     })
@@ -105,10 +87,10 @@ public interface TransactionControllerDoc {
             @Parameter(description = "End date, inclusive, in dd/MM/yyyy format", example = "30/11/2026",
                     schema = @Schema(type = "string"))
             @RequestParam(value = "to", required = false) @DateTimeFormat(pattern = "dd/MM/yyyy") LocalDate to,
-            @Parameter(description = "Zero-based page index", example = "0", schema = @Schema(minimum = "0", defaultValue = "0"))
+            @Parameter(description = "Zero-based page index", example = "0", schema = @Schema(type = "integer", format = "int32", minimum = "0", defaultValue = "0"))
             @RequestParam(value = "page", defaultValue = "0") int page,
             @Parameter(description = "Items per page", example = "20",
-                    schema = @Schema(minimum = "1", maximum = "100", defaultValue = "20"))
+                    schema = @Schema(type = "integer", format = "int32", minimum = "1", maximum = "100", defaultValue = "20"))
             @RequestParam(value = "size", defaultValue = "20") int size,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails);
 
