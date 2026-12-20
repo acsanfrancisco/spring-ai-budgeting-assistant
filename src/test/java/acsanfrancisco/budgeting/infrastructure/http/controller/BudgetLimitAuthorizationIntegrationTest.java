@@ -21,7 +21,8 @@ class BudgetLimitAuthorizationIntegrationTest extends AuthorizationIntegrationTe
     @ValueSource(strings = {"PATCH", "DELETE"})
     @DisplayName("Should reject changes to another user's budget and preserve it")
     void shouldRejectOtherUsersBudgetAndPreserveIt(String method) throws Exception {
-        var request = method.equals("PATCH") ? patch(URL + "/" + BUDGET_B).param("limitAmount", "1.00")
+        var request = method.equals("PATCH") ? patch(URL + "/" + BUDGET_B)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"limitAmount\":1.00}")
                 : delete(URL + "/" + BUDGET_B);
         mockMvc.perform(request.header("Authorization", tokenA).param("userId", USER_B))
                 .andExpect(status().isNotFound());
@@ -68,7 +69,8 @@ class BudgetLimitAuthorizationIntegrationTest extends AuthorizationIntegrationTe
     @Test
     @DisplayName("Should allow owner to update budget")
     void shouldAllowOwnerToUpdateBudget() throws Exception {
-        mockMvc.perform(patch(URL + "/" + BUDGET_B).header("Authorization", tokenB).param("limitAmount", "850"))
+        mockMvc.perform(patch(URL + "/" + BUDGET_B).header("Authorization", tokenB)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"limitAmount\":850}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.limitAmount").value(850));
         entityManager.flush();
         assertEquals(new BigDecimal("850.00"), jdbc.queryForObject(

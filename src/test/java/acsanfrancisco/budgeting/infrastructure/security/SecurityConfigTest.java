@@ -251,7 +251,7 @@ public class SecurityConfigTest {
     static Stream<Arguments> protectedRequests() {
         String budgetPath = "/api/v1/budgets/00000000-0000-0000-0000-000000000001";
         return Stream.of(Arguments.of("GET", STATUS_URL), Arguments.of("POST", "/api/v1/budgets"),
-                Arguments.of("PATCH", budgetPath + "?limitAmount=10"), Arguments.of("DELETE", budgetPath),
+                Arguments.of("PATCH", budgetPath), Arguments.of("DELETE", budgetPath),
                 Arguments.of("GET", "/api/v1/users"), Arguments.of("GET", "/api/v1/users/ai-config"), Arguments.of("GET", "/api/v1/users/me"),
                 Arguments.of("GET", LOGIN_URL));
     }

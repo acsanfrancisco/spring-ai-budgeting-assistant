@@ -3,6 +3,7 @@ package acsanfrancisco.budgeting.infrastructure.http.documentation;
 import acsanfrancisco.budgeting.domain.transaction.Category;
 import acsanfrancisco.budgeting.infrastructure.http.exception.ErrorMessage;
 import acsanfrancisco.budgeting.infrastructure.http.request.BudgetLimitRequest;
+import acsanfrancisco.budgeting.infrastructure.http.request.UpdateBudgetLimitRequest;
 import acsanfrancisco.budgeting.infrastructure.http.response.BudgetLimitResponse;
 import acsanfrancisco.budgeting.infrastructure.http.response.BudgetLimitStatusResponse;
 import acsanfrancisco.budgeting.infrastructure.security.CustomUserDetails;
@@ -22,7 +23,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
-import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
@@ -146,23 +146,32 @@ public interface BudgetLimitControllerDoc {
             summary = "Update a budget limit amount",
             description = """
                     Update only the spending limit of a budget owned by the authenticated user.
-                    Supply limitAmount as a query parameter, not a JSON body. It must be greater than zero.
+                    Supply limitAmount in the JSON body. It is required and must be greater than zero.
                     The budget ID, category, period, and owner remain unchanged.
                     """,
             responses = {
                     @ApiResponse(responseCode = "200", description = "Budget limit updated successfully",
                             content = @Content(mediaType = "application/json", schema = @Schema(implementation = BudgetLimitResponse.class))),
-                    @ApiResponse(responseCode = "400", description = "Invalid budget ID, missing or invalid amount, or amount is not positive",
+                    @ApiResponse(responseCode = "400", description = "Invalid budget ID, or request body is missing or malformed",
                             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorMessage.class))),
                     @ApiResponse(responseCode = "404", description = "Budget limit not found for the authenticated user",
+                            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorMessage.class))),
+                    @ApiResponse(responseCode = "422", description = "Request field validation failed: limitAmount is missing or not positive",
                             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorMessage.class)))
             }
     )
     ResponseEntity<BudgetLimitResponse> updateBudgetLimitAmount(
             @Parameter(description = "ID of the budget limit to update", required = true, example = "6d849ef4-9746-4067-b31e-1737693ab1c6")
             @PathVariable("budgetLimitId") UUID budgetLimitId,
-            @Parameter(description = "New spending limit, greater than zero", required = true, example = "500.00")
-            @RequestParam("limitAmount") BigDecimal limitAmount,
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "New spending limit, greater than zero.", required = true,
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = UpdateBudgetLimitRequest.class),
+                            examples = @ExampleObject(value = """
+                                    {
+                                        "limitAmount" : 500.00
+                                    }
+                                    """)))
+            @RequestBody @Valid UpdateBudgetLimitRequest request,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails userDetails);
 
     @Operation(

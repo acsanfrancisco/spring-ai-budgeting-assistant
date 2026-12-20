@@ -12,6 +12,7 @@ import acsanfrancisco.budgeting.domain.transaction.Category;
 import acsanfrancisco.budgeting.domain.user.UserId;
 import acsanfrancisco.budgeting.infrastructure.http.documentation.BudgetLimitControllerDoc;
 import acsanfrancisco.budgeting.infrastructure.http.request.BudgetLimitRequest;
+import acsanfrancisco.budgeting.infrastructure.http.request.UpdateBudgetLimitRequest;
 import acsanfrancisco.budgeting.infrastructure.http.response.BudgetLimitResponse;
 import acsanfrancisco.budgeting.infrastructure.http.response.BudgetLimitStatusResponse;
 import acsanfrancisco.budgeting.infrastructure.security.CustomUserDetails;
@@ -22,7 +23,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
@@ -94,10 +94,10 @@ public class BudgetLimitController implements BudgetLimitControllerDoc {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<BudgetLimitResponse> updateBudgetLimitAmount(
             @PathVariable("budgetLimitId") UUID budgetLimitId,
-            @RequestParam("limitAmount") BigDecimal limitAmount,
+            @RequestBody @Valid UpdateBudgetLimitRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails){
         UserId userId = userDetails.getId();
-        BudgetLimitOutput budgetLimitOutput = updateBudgetLimitUseCase.execute(limitAmount, new BudgetLimitId(budgetLimitId), userId);
+        BudgetLimitOutput budgetLimitOutput = updateBudgetLimitUseCase.execute(request.limitAmount(), new BudgetLimitId(budgetLimitId), userId);
         return ResponseEntity
                 .status(HttpStatus.OK)
                 .body(BudgetLimitResponse.from(budgetLimitOutput));

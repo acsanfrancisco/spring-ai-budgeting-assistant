@@ -351,7 +351,7 @@ Todos sob `/api/v1`. Exceto cadastro e login, todos exigem `Authorization: Beare
 | GET | `/transactions/monthly/summary?yearMonth=` | Resumo do mês |
 | POST | `/budgets` | Criar limite mensal |
 | GET | `/budgets?period=&category=` | Situação do limite |
-| PATCH | `/budgets/{id}?limitAmount=` | Alterar o valor do limite |
+| PATCH | `/budgets/{id}` | Alterar o valor do limite (corpo `{ "limitAmount" }`) |
 | DELETE | `/budgets/{id}` | Excluir limite |
 | POST | `/assistant/text` | Mensagem de texto ao assistente (aceita `Idempotency-Key`) |
 | POST | `/assistant/voice` | Áudio ao assistente (`multipart/form-data`, campo `file`, até 25 MB; aceita `Idempotency-Key`) |

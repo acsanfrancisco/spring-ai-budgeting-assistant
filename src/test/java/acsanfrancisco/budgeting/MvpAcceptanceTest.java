@@ -83,8 +83,9 @@ class MvpAcceptanceTest extends HttpIntegrationTestSupport {
         assertMoney(exceeded, "remaining", "-10.00");
 
         ResponseEntity<JsonNode> raised = http.patch()
-                .uri("/api/v1/budgets/{id}?limitAmount={amount}", budgetId, "100.00")
+                .uri("/api/v1/budgets/{id}", budgetId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                .body(Map.of("limitAmount", "100.00"))
                 .retrieve().toEntity(JsonNode.class);
         assertThat(raised.getStatusCode()).isEqualTo(HttpStatus.OK);
 

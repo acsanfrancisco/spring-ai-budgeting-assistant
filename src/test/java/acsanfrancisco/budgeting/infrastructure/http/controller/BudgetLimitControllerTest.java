@@ -188,13 +188,14 @@ public class BudgetLimitControllerTest {
     }
 
     @Test
-    @DisplayName("Should update only limit amount from query parameter using path ID and authenticated principal ID")
+    @DisplayName("Should update only limit amount from request body using path ID and authenticated principal ID")
     void shouldUpdateBudgetLimitAmount() throws Exception {
         BigDecimal newAmount = new BigDecimal("650.00");
         Mockito.when(updateUseCase.execute(newAmount, budgetLimitId, userId)).thenReturn(
                 new BudgetLimitOutput(output.id(), output.category(), output.period(), newAmount));
 
-        mockMvc.perform(patch(URL + "/" + budgetLimitId.id()).with(user(principal)).param("limitAmount", "650.00"))
+        mockMvc.perform(patch(URL + "/" + budgetLimitId.id()).with(user(principal))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"limitAmount\":650.00}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(budgetLimitId.id().toString()))
                 .andExpect(jsonPath("$.category").value("GROCERIES"))
                 .andExpect(jsonPath("$.period").value("11/2026"))
@@ -233,17 +234,25 @@ public class BudgetLimitControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"0.00", "-0.01"})
-    @DisplayName("Should return bad request when update use case rejects nonpositive limit amount")
-    void shouldTranslateNonPositiveUpdateAmount(String amount) throws Exception {
-        Mockito.when(updateUseCase.execute(new BigDecimal(amount), budgetLimitId, userId))
-                .thenThrow(new IllegalArgumentException("Limit amount must be positive"));
+    @ValueSource(strings = {"{}", "{\"limitAmount\":null}", "{\"limitAmount\":0.00}", "{\"limitAmount\":-0.01}"})
+    @DisplayName("Should reject missing or nonpositive limit amount before invoking update use case")
+    void shouldRejectInvalidUpdateAmount(String body) throws Exception {
+        mockMvc.perform(patch(URL + "/" + budgetLimitId.id()).with(user(principal))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().is(422)).andExpect(jsonPath("$.errors.limitAmount").isString());
 
-        mockMvc.perform(patch(URL + "/" + budgetLimitId.id()).with(user(principal)).param("limitAmount", amount))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Limit amount must be positive"));
+        Mockito.verifyNoInteractions(updateUseCase);
+    }
 
-        Mockito.verify(updateUseCase).execute(new BigDecimal(amount), budgetLimitId, userId);
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{\"limitAmount\":", "{\"limitAmount\":\"invalid\"}"})
+    @DisplayName("Should reject absent body or malformed JSON before invoking update use case")
+    void shouldRejectInvalidUpdateBody(String body) throws Exception {
+        mockMvc.perform(patch(URL + "/" + budgetLimitId.id()).with(user(principal))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Invalid request body"));
+
+        Mockito.verifyNoInteractions(updateUseCase);
     }
 
     @ParameterizedTest
@@ -259,7 +268,7 @@ public class BudgetLimitControllerTest {
         }
 
         mockMvc.perform(request(HttpMethod.valueOf(method), URL + "/" + budgetLimitId.id())
-                        .with(user(principal)).param("limitAmount", "10"))
+                        .with(user(principal)).contentType(MediaType.APPLICATION_JSON).content("{\"limitAmount\":10}"))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.statusCode").value(404))
                 .andExpect(jsonPath("$.message").value("Budget limit not found"));
     }
@@ -311,14 +320,21 @@ public class BudgetLimitControllerTest {
     }
 
     static Stream<Arguments> invalidParameters() {
-        String path = URL + "/00000000-0000-0000-0000-000000000001";
         return Stream.of(Arguments.of("GET", URL + "?category=GROCERIES"),
                 Arguments.of("GET", URL + "?period=11/2026"),
                 Arguments.of("GET", URL + "?period=invalid&category=GROCERIES"),
                 Arguments.of("GET", URL + "?period=11/2026&category=INVALID"),
-                Arguments.of("PATCH", path), Arguments.of("PATCH", path + "?limitAmount=invalid"),
-                Arguments.of("PATCH", URL + "/invalid-id?limitAmount=10"),
                 Arguments.of("DELETE", URL + "/invalid-id"));
+    }
+
+    @Test
+    @DisplayName("Should reject malformed budget ID before invoking update use case")
+    void shouldRejectInvalidUpdateId() throws Exception {
+        mockMvc.perform(patch(URL + "/invalid-id").with(user(principal))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"limitAmount\":10}"))
+                .andExpect(status().isBadRequest());
+
+        Mockito.verifyNoInteractions(updateUseCase);
     }
 
     @TestConfiguration(proxyBeanMethods = false)
